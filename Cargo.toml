@@ -1,0 +1,8 @@
+[package]
+name = "minifuzz"
+version = "0.1.0"
+edition = "2021"
+description = "Mini-AFL : fuzzer greybox guidé par la couverture des arêtes"
+
+[dependencies]
+libc = "0.2"
