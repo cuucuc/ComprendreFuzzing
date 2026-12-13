@@ -1,7 +1,10 @@
+mod coverage;
 mod executor;
 mod shm;
 
+use coverage::{classify, VirginMap};
 use executor::{ExitKind, Executor};
+use shm::MAP_SIZE;
 
 use std::fs;
 use std::io;
@@ -47,17 +50,24 @@ fn main() {
 
 fn run(config: &Config) -> io::Result<()> {
     let mut executor = Executor::new(&config.target)?;
+    let mut virgin = VirginMap::new(MAP_SIZE);
+    let mut trace = vec![0u8; MAP_SIZE];
 
     for entry in fs::read_dir(&config.input_dir)? {
         let path = entry?.path();
         let input = fs::read(&path)?;
         let kind = executor.run(&input)?;
-        let edges = executor.map().iter().skip(1).filter(|&&b| b != 0).count();
+        trace.copy_from_slice(executor.map());
+        classify(&mut trace);
         match kind {
-            ExitKind::Ok => println!("{} : fin normale, {edges} arêtes", path.display()),
+            ExitKind::Ok => {
+                let new = virgin.update(&trace);
+                println!("{} : fin normale, nouveau comportement : {}", path.display(), if new { "oui" } else { "non" });
+            }
             ExitKind::Crash(sig) => println!("{} : crash, signal {sig}", path.display()),
             ExitKind::Timeout => println!("{} : délai dépassé", path.display()),
         }
     }
+    println!("{} arêtes vues au total", virgin.edges_seen());
     Ok(())
 }
